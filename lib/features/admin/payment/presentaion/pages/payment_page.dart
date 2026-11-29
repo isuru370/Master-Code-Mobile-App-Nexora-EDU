@@ -919,6 +919,15 @@ class _PaymentPageState extends State<PaymentPage> {
                                       ),
                                   ],
                                 ),
+                                if (pickedDays[id]?.isEmpty ?? true) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    info.perDay!.days.any((d) => d.open)
+                                        ? 'Choose the class day(s) to pay.'
+                                        : 'No class day to pay this month. Remove this class to pay the others.',
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.dangerText),
+                                  ),
+                                ],
                               ],
 
                               if ((multiClass[id] ?? 0) > 0) ...[
@@ -1091,7 +1100,13 @@ class _PaymentPageState extends State<PaymentPage> {
                     Expanded(
                       flex: 2,
                       child: ElevatedButton(
-                        onPressed: _isSubmitting || loadingInfo
+                        // a per class day class needs at least one day picked
+                        onPressed: _isSubmitting ||
+                                loadingInfo ||
+                                selectedPayments.any((payment) {
+                                  final id = payment.enrollmentId as int;
+                                  return infos[id]?.perDay != null && (pickedDays[id]?.isEmpty ?? true);
+                                })
                             ? null
                             : () {
                                 setState(() {
