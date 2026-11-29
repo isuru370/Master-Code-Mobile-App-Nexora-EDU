@@ -231,6 +231,42 @@ class OfflinePack {
         q['_status'] != 'conflict');
   }
 
+  /// Per class day: this month's days of the enrollment (from the day's
+  /// data) with the days paid on this phone marked paid. null = paid by
+  /// the month, or not this month (the phone only has this month's days).
+  Map<String, dynamic>? perDay(Map<String, dynamic> enrollment, String month) {
+    if (enrollment['payment_type'] != 'per_day' || enrollment['per_day'] is! Map) return null;
+    final now = DateTime.now();
+    final thisMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    if (month != thisMonth) return null;
+
+    final paidHere = queue
+        .where((q) =>
+            q['type'] == 'payment' &&
+            q['class_schedule_id'] != null &&
+            q['_status'] != 'failed' &&
+            q['_status'] != 'conflict')
+        .map((q) => _int(q['class_schedule_id']))
+        .toSet();
+
+    final info = Map<String, dynamic>.from(enrollment['per_day'] as Map);
+    final days = ((info['days'] as List?) ?? const []).whereType<Map>().map((d) {
+      final day = Map<String, dynamic>.from(d);
+      if (paidHere.contains(_int(day['schedule_id']))) day['status'] = 'paid';
+      return day;
+    }).toList();
+
+    final toPay = days.where((d) => const ['paid', 'due', 'upcoming'].contains(d['status'])).length;
+    final paid = days.where((d) => d['status'] == 'paid').length;
+    return {
+      ...info,
+      'days': days,
+      'to_pay': toPay,
+      'paid': paid,
+      'complete': toPay > 0 && paid >= toPay,
+    };
+  }
+
   /// A card given on this phone (not sent yet, or sent).
   bool cardUsedOnPhone(String code) {
     final wanted = code.trim().toUpperCase();

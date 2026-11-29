@@ -239,6 +239,15 @@ class PaymentReceiptPrint {
         );
       }
 
+      // Per class day: the day paid
+      if (item.classDay != null && item.classDay!.isNotEmpty) {
+        bytes.addAll(
+          generator.text(
+            'Day : ${item.classDay}',
+          ),
+        );
+      }
+
       // -------------------------------------------------------
       // Class fee = the amount paid (minus the hall fee, shown
       // on its own line only when it is not 0)
@@ -454,5 +463,9 @@ class ReceiptClassDetail {
     this.hallFee = 0,
     required this.receiptNumber,
     this.paidAmount,
+    this.classDay,
   });
+
+  /// Per class day: the day paid.
+  final String? classDay;
 }

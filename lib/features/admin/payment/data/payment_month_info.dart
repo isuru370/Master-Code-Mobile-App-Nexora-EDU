@@ -38,6 +38,72 @@ class PaymentFeeOption {
       );
 }
 
+/// One class day of a class paid per day (Payment Rules > per class day).
+class PerDayDay {
+  const PerDayDay({required this.scheduleId, required this.date, required this.label, required this.status});
+
+  final int scheduleId;
+  final String date;
+  final String label;
+
+  /// paid | due | upcoming | absent | cancelled
+  final String status;
+
+  /// Can be paid now (due, or a later day in advance).
+  bool get open => status == 'due' || status == 'upcoming';
+
+  String get statusLabel => switch (status) {
+        'paid' => 'Paid',
+        'due' => 'To pay',
+        'upcoming' => 'In advance',
+        'absent' => 'Did not attend',
+        'cancelled' => 'Cancelled',
+        _ => status,
+      };
+}
+
+/// A month of a class paid per class day: one day's fee and the days.
+class PerDayInfo {
+  const PerDayInfo({required this.fee, required this.days, required this.toPay, required this.paid, required this.complete});
+
+  final double fee;
+  final List<PerDayDay> days;
+  final int toPay;
+  final int paid;
+  final bool complete;
+
+  static PerDayInfo? fromJson(dynamic json) {
+    if (json is! Map) return null;
+    final days = (json['days'] as List? ?? const [])
+        .whereType<Map>()
+        .map((d) => PerDayDay(
+              scheduleId: int.tryParse(d['schedule_id']?.toString() ?? '') ?? 0,
+              date: d['date']?.toString() ?? '',
+              label: d['label']?.toString() ?? '',
+              status: d['status']?.toString() ?? '',
+            ))
+        .toList();
+    return PerDayInfo(
+      fee: double.tryParse(json['fee']?.toString() ?? '') ?? 0,
+      days: days,
+      toPay: int.tryParse(json['to_pay']?.toString() ?? '') ?? 0,
+      paid: int.tryParse(json['paid']?.toString() ?? '') ?? 0,
+      complete: json['complete'] == true,
+    );
+  }
+
+  /// The day picked first: a due one, else the next in advance.
+  PerDayDay? get firstOpen {
+    for (final d in days) {
+      if (d.status == 'due') return d;
+    }
+    for (final d in days) {
+      if (d.status == 'upcoming') return d;
+    }
+    return null;
+  }
+}
+
 /// Payment Rules > multi-class discount: [amount] off each class fee when at
 /// least [minClasses] different classes are paid at once.
 class MultiClassRule {
@@ -76,7 +142,11 @@ class PaymentMonthInfo {
     this.branchId = 0,
     this.countsForMultiClass = false,
     this.multiClass = MultiClassRule.off,
+    this.perDay,
   });
+
+  /// Paid per class day (null = by the month).
+  final PerDayInfo? perDay;
 
   /// Class fee only (the multi-class discount comes off it, not the hall fee).
   final double classFee;
@@ -146,6 +216,7 @@ class PaymentMonthInfo {
       branchId: int.tryParse(json['branch_id']?.toString() ?? '') ?? 0,
       countsForMultiClass: json['counts_for_multi_class'] == true,
       multiClass: MultiClassRule.fromJson(json['multi_class_discount']),
+      perDay: PerDayInfo.fromJson(json['per_day']),
     );
   }
 

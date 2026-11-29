@@ -15,6 +15,9 @@ class MarkPaymentItemModel {
   /// Payment Rules > fee option: option picked for this month only.
   final int? feeOptionId;
 
+  /// Per class day: the class days paid (one payment each).
+  final List<int> scheduleIds;
+
   const MarkPaymentItemModel({
     required this.code,
     required this.enrollmentId,
@@ -27,6 +30,7 @@ class MarkPaymentItemModel {
     this.note,
     this.giveTute = false,
     this.feeOptionId,
+    this.scheduleIds = const [],
   });
 
   factory MarkPaymentItemModel.fromJson(Map<String, dynamic> json) {
@@ -70,6 +74,7 @@ class MarkPaymentItemModel {
       'note': note,
       if (giveTute) 'give_tute': true,
       if (feeOptionId != null) 'fee_option_id': feeOptionId,
+      if (scheduleIds.isNotEmpty) 'schedule_ids': scheduleIds,
     };
   }
 }
