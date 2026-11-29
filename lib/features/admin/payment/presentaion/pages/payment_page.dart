@@ -629,6 +629,8 @@ class _PaymentPageState extends State<PaymentPage> {
     final chosenOption = <int, int?>{};
     // Payment Rules > multi-class discount: enrollment id => LKR off
     var multiClass = <int, double>{};
+    // Per class day: enrollment id => the class days picked (schedule ids)
+    final pickedDays = <int, Set<int>>{};
     final amountControllers = <int, TextEditingController>{
       for (final payment in selectedPayments)
         payment.enrollmentId as int: TextEditingController(
@@ -683,6 +685,16 @@ class _PaymentPageState extends State<PaymentPage> {
               ? 0
               : (option?.amount ?? payment.finalFee.toDouble());
           amountControllers[id]!.text = _formatAmount(amount);
+
+          // Per class day: the first day to pay is picked; amount = days x fee
+          final perDay = info?.perDay;
+          if (perDay != null) {
+            final first = perDay.firstOpen;
+            pickedDays[id] = {if (first != null) first.scheduleId};
+            amountControllers[id]!.text = _formatAmount(pickedDays[id]!.length * perDay.fee);
+          } else {
+            pickedDays.remove(id);
+          }
         }
 
         // Several classes paid at once: the rule's amount off each class fee
@@ -871,6 +883,44 @@ class _PaymentPageState extends State<PaymentPage> {
                                 ],
                               ),
 
+                              // Per class day: the days of the month to pay
+                              if (info?.perDay != null) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Class days (LKR ${_formatAmount(info!.perDay!.fee)} a day)',
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+                                ),
+                                const SizedBox(height: 4),
+                                if (info.perDay!.days.isEmpty)
+                                  const Text(
+                                    'No class days this month (the class needs a timetable).',
+                                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                  ),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    for (final day in info.perDay!.days)
+                                      FilterChip(
+                                        label: Text(
+                                          day.open ? day.label : '${day.label} · ${day.statusLabel}',
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
+                                        selected: day.status == 'paid' || (pickedDays[id]?.contains(day.scheduleId) ?? false),
+                                        onSelected: day.open
+                                            ? (on) => setDialogState(() {
+                                                  final set = pickedDays.putIfAbsent(id, () => <int>{});
+                                                  on ? set.add(day.scheduleId) : set.remove(day.scheduleId);
+                                                  amountControllers[id]!.text =
+                                                      _formatAmount(set.length * info.perDay!.fee);
+                                                })
+                                            : null,
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                  ],
+                                ),
+                              ],
+
                               if ((multiClass[id] ?? 0) > 0) ...[
                                 const SizedBox(height: 4),
                                 Text(
@@ -1058,6 +1108,10 @@ class _PaymentPageState extends State<PaymentPage> {
                                 final feeOptions = Map<int, int?>.from(
                                   chosenOption,
                                 );
+                                final days = {
+                                  for (final entry in pickedDays.entries)
+                                    entry.key: entry.value.toList(),
+                                };
 
                                 Navigator.pop(dialogContext);
 
@@ -1066,6 +1120,7 @@ class _PaymentPageState extends State<PaymentPage> {
                                   amounts: amounts,
                                   giveTute: tutes,
                                   feeOptions: feeOptions,
+                                  days: days,
                                 );
                               },
                         style: ElevatedButton.styleFrom(
@@ -1230,6 +1285,7 @@ class _PaymentPageState extends State<PaymentPage> {
     Map<int, double> amounts = const {},
     Map<int, bool> giveTute = const {},
     Map<int, int?> feeOptions = const {},
+    Map<int, List<int>> days = const {},
   }) {
     final selectedPayments = classes
         .where((item) => _selectedEnrollmentIds.contains(item.enrollmentId))
@@ -1305,6 +1361,9 @@ class _PaymentPageState extends State<PaymentPage> {
 
           feeOptionId: feeOptions[item.enrollmentId],
 
+          // per class day: the days picked
+          scheduleIds: days[item.enrollmentId] ?? const [],
+
           note:
               'Student Name ${student.initialName} | '
               '${item.className} | '
@@ -1345,6 +1404,7 @@ class _PaymentPageState extends State<PaymentPage> {
         hallFee: item.hallFee,
         receiptNumber: item.receiptNumber,
         paidAmount: item.paidAmount,
+        classDay: item.classDay,
       );
     }).toList();
 

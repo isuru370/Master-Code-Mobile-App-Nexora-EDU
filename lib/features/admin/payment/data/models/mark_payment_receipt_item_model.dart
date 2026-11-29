@@ -13,6 +13,9 @@ class MarkPaymentReceiptItemModel {
   /// Amount actually paid (the entered amount, hall fee included).
   final double? paidAmount;
 
+  /// Per class day: the day paid (e.g. "Tue, 1 Dec").
+  final String? classDay;
+
   const MarkPaymentReceiptItemModel({
     required this.className,
     required this.grade,
@@ -23,6 +26,7 @@ class MarkPaymentReceiptItemModel {
     this.hallFee = 0,
     required this.receiptNumber,
     this.paidAmount,
+    this.classDay,
   });
 
   factory MarkPaymentReceiptItemModel.fromJson(Map<String, dynamic> json) {
@@ -36,6 +40,7 @@ class MarkPaymentReceiptItemModel {
       hallFee: double.tryParse(json['hall_fee']?.toString() ?? '0') ?? 0.0,
       receiptNumber: json['receipt_no']?.toString() ?? '',
       paidAmount: double.tryParse(json['paid_amount']?.toString() ?? ''),
+      classDay: json['class_day']?.toString(),
     );
   }
 }

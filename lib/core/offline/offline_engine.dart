@@ -224,16 +224,24 @@ class OfflineEngine {
             })
         .toList();
 
+    // per class day: this month's days (other months need the internet)
+    final perDay = pack.perDay(enrollment, month);
+    if (enrollment['payment_type'] == 'per_day' && perDay == null) {
+      throw Exception('Offline: only this month\'s class days can be paid for this class.');
+    }
+
     return {
       'enrollment_id': enrollmentId,
       'payment_month_name': _monthName(month),
+      'payment_type': perDay != null ? 'per_day' : 'monthly',
+      'per_day': perDay,
       'attendance_count': 0,
       'no_attendance': false,
       'gross_fee': _num(enrollment['payable']),
       'fee_option_enabled': rules['fee_option'] == true,
       'fee_options': options,
       'custom_amount': rules['custom_amount'] == true,
-      'already_paid': pack.isMonthPaid(enrollment, month),
+      'already_paid': perDay != null ? perDay['complete'] == true : pack.isMonthPaid(enrollment, month),
       'paid': null,
       'tute': {'enabled': false, 'issued': false, 'issued_at': null},
       // multi-class discount (several classes paid at once)
@@ -245,7 +253,9 @@ class OfflineEngine {
   }
 
   static bool _countsForMultiClass(Map<String, dynamic> enrollment) =>
-      enrollment['is_free_card'] != true && _num(enrollment['class_fee']) > 0;
+      enrollment['is_free_card'] != true &&
+      _num(enrollment['class_fee']) > 0 &&
+      enrollment['payment_type'] != 'per_day';
 
   /// enrollment id => multi-class discount, as the server works it out.
   static Map<int, double> _multiClassDiscounts(OfflinePack pack, List<Map<String, dynamic>> enrollments) {
@@ -289,6 +299,39 @@ class OfflineEngine {
       if (enrollment == null) throw Exception('Class not found (offline).');
 
       final month = item['payment_month'].toString().substring(0, 7);
+
+      // Per class day: one payment for each day picked (open, not paid)
+      if (enrollment['payment_type'] == 'per_day') {
+        final perDay = pack.perDay(enrollment, month);
+        if (perDay == null) throw Exception('Offline: only this month\'s class days can be paid for this class.');
+        final ids = ((item['schedule_ids'] as List?) ?? const []).map(_int).toSet().toList();
+        if (ids.isEmpty) throw Exception('Choose the class day(s) to pay.');
+
+        final days = {for (final d in (perDay['days'] as List).whereType<Map>()) _int(d['schedule_id']): d};
+        final total = _num(item['amount']);
+        if (total + 0.009 < ids.length * _num(perDay['fee']) && rules['custom_amount'] != true) {
+          throw Exception('Payment amount must be at least Rs. ${(ids.length * _num(perDay['fee'])).toStringAsFixed(2)}.');
+        }
+        for (var i = 0; i < ids.length; i++) {
+          final day = days[ids[i]];
+          if (day == null) throw Exception('That class day is not in this month.');
+          if (day['status'] == 'paid') throw Exception('Payment already completed for ${day['label']}.');
+          if (day['status'] != 'due' && day['status'] != 'upcoming') {
+            throw Exception('Nothing to pay for ${day['label']} (${day['status']}).');
+          }
+          final each = (total * 100 / ids.length).floorToDouble() / 100;
+          final amount = i == ids.length - 1 ? total - each * (ids.length - 1) : each;
+          checked.add({
+            'item': {...item, 'amount': double.parse(amount.toStringAsFixed(2))},
+            'enrollment': enrollment,
+            'month': month,
+            'schedule_id': ids[i],
+            'day_label': day['label'],
+          });
+        }
+        continue;
+      }
+
       if (pack.isMonthPaid(enrollment, month)) {
         throw Exception('Payment already completed for this class and month.');
       }
@@ -343,15 +386,18 @@ class OfflineEngine {
         'discount_amount': _num(item['discount_amount']),
         if ((multiClass[_int(enrollment['id'])] ?? 0) > 0) 'multi_class_discount': multiClass[_int(enrollment['id'])],
         if (item['fee_option_id'] != null) 'fee_option_id': _int(item['fee_option_id']),
+        if (c['schedule_id'] != null) 'class_schedule_id': c['schedule_id'],
         'mark_method': item['mark_method'] == 'manual_mobile' ? 'manual_mobile' : 'qr_mobile',
         'receipt_number': receipt,
         '_status': 'pending',
-        '_label': '${student?['name'] ?? ''} - ${schedule['class_name'] ?? ''} - ${_monthName(c['month'] as String)} - Rs. ${amount.toStringAsFixed(2)}',
+        '_label': '${student?['name'] ?? ''} - ${schedule['class_name'] ?? ''} - '
+            '${c['day_label'] ?? _monthName(c['month'] as String)} - Rs. ${amount.toStringAsFixed(2)}',
       });
 
+      final perDayRow = c['schedule_id'] != null;
       total += amount;
-      hallTotal += _num(enrollment['hall_fee']);
-      feeTotal += _num(enrollment['payable']);
+      hallTotal += perDayRow ? 0 : _num(enrollment['hall_fee']);
+      feeTotal += perDayRow ? amount : _num(enrollment['payable']);
 
       payments.add({
         'id': null,
@@ -376,6 +422,7 @@ class OfflineEngine {
         'hall_fee': enrollment['hall_fee'],
         'paid_amount': amount,
         'multi_class_discount': multiClass[_int(enrollment['id'])] ?? 0,
+        if (c['day_label'] != null) 'class_day': c['day_label'],
         'receipt_no': receipt,
       });
     }
