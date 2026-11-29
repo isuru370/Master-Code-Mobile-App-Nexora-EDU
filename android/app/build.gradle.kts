@@ -64,6 +64,14 @@ android {
         }
     }
 
+    // Release builds skip "lint vital": AGP 9's lint calls a Java 21 method
+    // (List.removeLast) and crashes on JDK 17 (Android Studio's bundled JDK)
+    // while reading plugin sources (camera_android_camerax). The app is
+    // still checked by `flutter analyze`.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             // Real release key when android/key.properties exists,
