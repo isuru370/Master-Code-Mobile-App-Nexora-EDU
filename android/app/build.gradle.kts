@@ -88,6 +88,11 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
+            // R8 keep rules for the QR scanner (proguard-rules.pro)
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }
