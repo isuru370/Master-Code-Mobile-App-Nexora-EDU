@@ -1418,6 +1418,7 @@ class _PaymentPageState extends State<PaymentPage> {
         classFee: item.classFee,
         hallFee: item.hallFee,
         receiptNumber: item.receiptNumber,
+        offlineReceiptNumber: item.offlineReceiptNumber,
         paidAmount: item.paidAmount,
         classDay: item.classDay,
       );

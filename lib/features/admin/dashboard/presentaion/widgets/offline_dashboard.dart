@@ -619,9 +619,9 @@ class _QueueRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (String tag, Color color, Color tint) = switch (item['type']) {
-      'payment' => ('PAY', AppColors.successText, AppColors.successLight),
+      'payment' || 'course_payment' => ('PAY', AppColors.successText, AppColors.successLight),
       'student' => ('NEW', AppColors.violet, AppColors.violetLight),
-      'enrollment' => ('CLS', AppColors.warningText, AppColors.warningLight),
+      'enrollment' || 'course_enrollment' => ('CLS', AppColors.warningText, AppColors.warningLight),
       _ => ('ATT', AppColors.primary, AppColors.primaryLight),
     };
     final (String label, Color fg, Color bg) = switch (item['_status']) {
@@ -632,7 +632,11 @@ class _QueueRow extends StatelessWidget {
     };
     final at = DateTime.tryParse(item['happened_at']?.toString() ?? '')?.toLocal();
     final sub = [
-      if (item['receipt_number'] != null) item['receipt_number'].toString(),
+      // REC number once sent; the phone's OF number until then
+      if (item['_server_receipt'] != null)
+        item['_server_receipt'].toString()
+      else if (item['receipt_number'] != null)
+        item['receipt_number'].toString(),
       if (at != null) _time(at),
       if (item['_status'] == 'conflict' || item['_status'] == 'failed')
         if (item['_message'] != null) item['_message'].toString(),

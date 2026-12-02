@@ -23,7 +23,7 @@ class StudentGradeRemoteDatasource {
             )
             .timeout(OfflineEngine.timeout);
       } catch (e) {
-        if (!OfflineEngine.isNetworkError(e)) rethrow;
+        await OfflineEngine.offlineOrThrow(e);
         // no internet: from today's offline data
         return StudentGradeResponseModel.fromJson(await OfflineStudents.grades());
       }

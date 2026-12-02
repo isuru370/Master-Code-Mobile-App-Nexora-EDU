@@ -26,7 +26,7 @@ class AdmissionRemoteDatasource {
             )
             .timeout(OfflineEngine.timeout);
       } catch (e) {
-        if (!OfflineEngine.isNetworkError(e)) rethrow;
+        await OfflineEngine.offlineOrThrow(e);
         // no internet: from today's offline data
         return AdmissionResponseModel.fromJson(await OfflineStudents.admissions());
       }

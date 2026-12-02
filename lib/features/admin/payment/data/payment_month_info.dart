@@ -266,7 +266,7 @@ class PaymentMonthInfo {
             )
             .timeout(OfflineEngine.timeout);
       } catch (e) {
-        if (!OfflineEngine.isNetworkError(e)) rethrow;
+        await OfflineEngine.offlineOrThrow(e);
         // no internet: fee, fee options and "already paid" from today's offline data
         return PaymentMonthInfo.fromJson(
           await OfflineEngine.monthInfo(code: code, enrollmentId: enrollmentId, paymentMonth: paymentMonth),

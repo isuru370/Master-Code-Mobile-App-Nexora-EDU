@@ -107,7 +107,7 @@ class StudentRemoteDataSource {
           )
           .timeout(OfflineEngine.timeout);
     } catch (e) {
-      if (!OfflineEngine.isNetworkError(e)) rethrow;
+      await OfflineEngine.offlineOrThrow(e);
       try {
         return CreateStudentResponseModel.fromJson(await OfflineStudents.register(body));
       } catch (offlineError) {

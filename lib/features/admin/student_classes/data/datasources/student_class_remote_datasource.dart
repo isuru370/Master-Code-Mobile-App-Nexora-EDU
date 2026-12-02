@@ -34,7 +34,7 @@ class StudentClassRemoteDatasource {
             )
             .timeout(OfflineEngine.timeout);
       } catch (e) {
-        if (!OfflineEngine.isNetworkError(e)) rethrow;
+        await OfflineEngine.offlineOrThrow(e);
         // no internet: the classes from today's offline data
         return GetClassesByGradeResponseModel.fromJson(
           await OfflineStudents.classesByGrade(int.tryParse(request.gradeId) ?? 0),
@@ -79,7 +79,7 @@ class StudentClassRemoteDatasource {
             )
             .timeout(OfflineEngine.timeout);
       } catch (e) {
-        if (!OfflineEngine.isNetworkError(e)) rethrow;
+        await OfflineEngine.offlineOrThrow(e);
         // no internet: the class is added on this phone and sent later
         return CreateStudentClassResponseModel.fromJson(
           await OfflineStudents.enroll(request.toJson()),

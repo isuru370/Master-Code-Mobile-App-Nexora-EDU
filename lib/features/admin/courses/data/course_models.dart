@@ -246,6 +246,9 @@ class CourseReceipt {
   final String? branch;
   final String title;
   final String receiptNumber;
+
+  /// Printed on the phone when it was taken offline (OF-...).
+  final String? offlineReceiptNumber;
   final String paidAt;
   final String status;
   final String studentId;
@@ -268,6 +271,7 @@ class CourseReceipt {
     required this.branch,
     required this.title,
     required this.receiptNumber,
+    this.offlineReceiptNumber,
     required this.paidAt,
     required this.status,
     required this.studentId,
@@ -291,6 +295,7 @@ class CourseReceipt {
         branch: _strOrNull(json['branch']),
         title: _str(json['title']).isEmpty ? 'COURSE PAYMENT' : _str(json['title']),
         receiptNumber: _str(json['receipt_number']),
+        offlineReceiptNumber: _strOrNull(json['offline_receipt_number']),
         paidAt: _str(json['paid_at']),
         status: _str(json['status']),
         studentId: _str(json['student_id']),

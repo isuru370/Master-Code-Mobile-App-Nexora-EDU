@@ -38,7 +38,7 @@ class StudentCardRemoteDataSource {
             )
             .timeout(OfflineEngine.timeout);
       } catch (e) {
-        if (!OfflineEngine.isNetworkError(e)) rethrow;
+        await OfflineEngine.offlineOrThrow(e);
         // no internet: a card from today's offline data
         return StudentCardResponseModel.fromJson(
           await OfflineStudents.scanCard(requestModel.qrCode),

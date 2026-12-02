@@ -31,7 +31,7 @@ class MarkPaymentRemoteDataSource {
             )
             .timeout(OfflineEngine.timeout);
       } catch (e) {
-        if (!OfflineEngine.isNetworkError(e)) rethrow;
+        await OfflineEngine.offlineOrThrow(e);
         // no internet: saved on this phone with an offline receipt number
         final items = (requestModel.toJson()['payments'] as List)
             .whereType<Map>()
