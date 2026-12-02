@@ -27,7 +27,7 @@ class ScanPaymentRemoteDatasource {
           )
           .timeout(OfflineEngine.timeout);
     } catch (e) {
-      if (!OfflineEngine.isNetworkError(e)) rethrow;
+      await OfflineEngine.offlineOrThrow(e);
       // no internet: the student and classes from today's offline data
       return ScanPaymentResponseModel.fromJson(
         await OfflineEngine.readPayment(requestModel.code),

@@ -164,14 +164,16 @@ class _OfflineItemsPageState extends State<OfflineItemsPage> {
       _ => (Colors.blue.shade700, 'Waiting'),
     };
     final time = DateTime.tryParse(q['happened_at']?.toString() ?? '')?.toLocal();
-    final receipt = q['receipt_number']?.toString();
+    // printed on the phone (OF-...), and the receipt number it got on the server (REC-...)
+    final receipt = (q['receipt_number'] ?? q['admission_receipt_number'])?.toString();
+    final serverReceipt = q['_server_receipt']?.toString();
 
     return ListTile(
       leading: Icon(
         switch (q['type']) {
-          'payment' => Icons.payments_rounded,
+          'payment' || 'course_payment' => Icons.payments_rounded,
           'student' => Icons.person_add_alt_1_rounded,
-          'enrollment' => Icons.class_rounded,
+          'enrollment' || 'course_enrollment' => Icons.class_rounded,
           _ => Icons.how_to_reg_rounded,
         },
         color: color,
@@ -179,7 +181,7 @@ class _OfflineItemsPageState extends State<OfflineItemsPage> {
       title: Text(q['_label']?.toString() ?? q['type'].toString()),
       subtitle: Text([
         if (time != null) '${time.day}/${time.month} ${OfflineBanner._time(time)}',
-        if (receipt != null) receipt,
+        if (receipt != null) serverReceipt != null && serverReceipt != receipt ? '$serverReceipt (offline $receipt)' : receipt,
         if (q['_custom_id'] != null) 'ID ${q['_custom_id']}',
         if (q['_message'] != null && status != 'synced') q['_message'].toString(),
       ].join(' - ')),

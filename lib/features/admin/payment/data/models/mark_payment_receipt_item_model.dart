@@ -10,6 +10,9 @@ class MarkPaymentReceiptItemModel {
   final double hallFee;
   final String receiptNumber;
 
+  /// Printed on the phone when it was taken offline (OF-...).
+  final String? offlineReceiptNumber;
+
   /// Amount actually paid (the entered amount, hall fee included).
   final double? paidAmount;
 
@@ -25,6 +28,7 @@ class MarkPaymentReceiptItemModel {
     required this.classFee,
     this.hallFee = 0,
     required this.receiptNumber,
+    this.offlineReceiptNumber,
     this.paidAmount,
     this.classDay,
   });
@@ -39,6 +43,7 @@ class MarkPaymentReceiptItemModel {
       classFee: double.tryParse(json['class_fee']?.toString() ?? '0') ?? 0.0,
       hallFee: double.tryParse(json['hall_fee']?.toString() ?? '0') ?? 0.0,
       receiptNumber: json['receipt_no']?.toString() ?? '',
+      offlineReceiptNumber: (json['offline_receipt_number']?.toString() ?? '').isEmpty ? null : json['offline_receipt_number'].toString(),
       paidAmount: double.tryParse(json['paid_amount']?.toString() ?? ''),
       classDay: json['class_day']?.toString(),
     );

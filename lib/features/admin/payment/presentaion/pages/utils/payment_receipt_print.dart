@@ -237,6 +237,15 @@ class PaymentReceiptPrint {
             'Receipt : ${item.receiptNumber}',
           ),
         );
+
+        // taken offline: the number printed on the phone then
+        if (item.offlineReceiptNumber != null && item.offlineReceiptNumber != item.receiptNumber) {
+          bytes.addAll(
+            generator.text(
+              'Offline : ${item.offlineReceiptNumber}',
+            ),
+          );
+        }
       }
 
       // Per class day: the day paid
@@ -437,6 +446,9 @@ class ReceiptClassDetail {
   final double hallFee;
   final String receiptNumber;
 
+  /// Printed on the phone when it was taken offline (OF-...).
+  final String? offlineReceiptNumber;
+
   /// Amount actually paid for this class (hall fee included).
   /// null = not known, the fee is printed.
   final double? paidAmount;
@@ -462,6 +474,7 @@ class ReceiptClassDetail {
     required this.classFee,
     this.hallFee = 0,
     required this.receiptNumber,
+    this.offlineReceiptNumber,
     this.paidAmount,
     this.classDay,
   });

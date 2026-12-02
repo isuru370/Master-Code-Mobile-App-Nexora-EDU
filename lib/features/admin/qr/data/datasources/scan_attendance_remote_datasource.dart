@@ -26,7 +26,7 @@ class ScanAttendanceRemoteDatasource {
           )
           .timeout(OfflineEngine.timeout);
     } catch (e) {
-      if (!OfflineEngine.isNetworkError(e)) rethrow;
+      await OfflineEngine.offlineOrThrow(e);
       // no internet: mark it on this phone from today's offline data
       return ScanAttendanceResponseModel.fromJson(
         await OfflineEngine.scanAttendance(

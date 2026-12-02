@@ -53,6 +53,9 @@ class CourseReceiptPrint {
     }
 
     bytes.addAll(g.text('Receipt: ${receipt.receiptNumber}'));
+    if (receipt.offlineReceiptNumber != null && receipt.offlineReceiptNumber != receipt.receiptNumber) {
+      bytes.addAll(g.text('Offline receipt: ${receipt.offlineReceiptNumber}'));
+    }
     bytes.addAll(g.text('Date   : ${receipt.paidAt}'));
     bytes.addAll(g.text('Method : ${receipt.paymentMethod.replaceAll('_', ' ').toUpperCase()}'));
     bytes.addAll(g.hr());

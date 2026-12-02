@@ -3,6 +3,9 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../constants/api_constants.dart';
+import '../storage/session_storage.dart';
+
 import '../../features/admin/qr/data/model/scan_attendance_new/attendance_class_choice_model.dart';
 import 'offline_pack.dart';
 import 'offline_store.dart';
@@ -30,7 +33,32 @@ class OfflineEngine {
       error is HandshakeException;
 
   /// Time limit of the online call before working offline.
-  static const timeout = Duration(seconds: 10);
+  static const timeout = Duration(seconds: 15);
+
+  /// The online call failed: return to work offline, or throw.
+  ///  - a refusal by the server (not a network error): thrown as it is
+  ///  - no answer in time, but the server answers a light call: the server
+  ///    is only slow and the phone is online, so do not save it offline
+  ///    (a payment may already be saved): [ServerSlowException]
+  ///  - no internet / server not reachable: return (work offline)
+  static Future<void> offlineOrThrow(Object error) async {
+    if (!isNetworkError(error)) throw error;
+    if (error is TimeoutException && await _serverAnswers()) {
+      throw const ServerSlowException();
+    }
+  }
+
+  static Future<bool> _serverAnswers() async {
+    try {
+      final token = await SessionStorage.getToken();
+      final response = await http
+          .get(Uri.parse(ApiConstants.me), headers: ApiConstants.headers(token: token))
+          .timeout(const Duration(seconds: 6));
+      return response.statusCode < 500;
+    } catch (_) {
+      return false;
+    }
+  }
 
   /* ------------------------------------------------------------ pack */
 
@@ -521,4 +549,16 @@ class OfflineEngine {
     final m = int.tryParse(parts[1]) ?? 1;
     return '${_monthNames[(m - 1).clamp(0, 11)]} ${parts[0]}';
   }
+}
+
+/// The phone is online but the server did not answer in time.
+class ServerSlowException implements Exception {
+  const ServerSlowException();
+
+  String get message =>
+      'The server is slow right now. Please try again in a moment. '
+      'For a payment, check the student\'s payments first - it may already be saved.';
+
+  @override
+  String toString() => message;
 }

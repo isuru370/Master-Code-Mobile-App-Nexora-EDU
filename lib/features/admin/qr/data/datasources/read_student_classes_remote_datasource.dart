@@ -29,7 +29,7 @@ class ReadStudentClassesRemoteDatasource {
           )
           .timeout(OfflineEngine.timeout);
     } catch (e) {
-      if (!OfflineEngine.isNetworkError(e)) rethrow;
+      await OfflineEngine.offlineOrThrow(e);
       // no internet: today's classes + the classes added on this phone
       return ReadStudentClassesResponseModel.fromJson(
         await OfflineStudents.studentClasses(qrCode),
