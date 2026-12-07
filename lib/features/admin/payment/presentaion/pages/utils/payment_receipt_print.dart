@@ -73,23 +73,29 @@ class PaymentReceiptPrint {
     // HEADER
     // =========================================================
 
-    bytes.addAll(
-      generator.text(
-        instituteName.toUpperCase(),
-        styles: const PosStyles(
-          align: PosAlign.center,
-          bold: true,
-          height: PosTextSize.size2,
+    // Institute name (Settings > Receipt can turn it off)
+    if (settings.instituteName) {
+      bytes.addAll(
+        generator.text(
+          instituteName.toUpperCase(),
+          styles: const PosStyles(
+            align: PosAlign.center,
+            bold: true,
+            height: PosTextSize.size2,
+          ),
         ),
-      ),
-    );
+      );
+    }
 
+    // Title (Settings > Receipt, e.g. PAYMENT SLIP)
     bytes.addAll(
       generator.text(
-        'PAYMENT RECEIPT',
-        styles: const PosStyles(
+        settings.title,
+        // no institute name: the title is the big top line
+        styles: PosStyles(
           align: PosAlign.center,
           bold: true,
+          height: settings.instituteName ? PosTextSize.size1 : PosTextSize.size2,
         ),
       ),
     );
@@ -417,13 +423,23 @@ class PaymentReceiptPrint {
       );
     }
 
-    bytes.addAll(
-      generator.feed(1),
-    );
+    if (settings.noMargin) {
+      // No blank paper after the slip: only enough to tear it off, then
+      // "feed to the cutter and cut" (a printer without a cutter skips it)
+      bytes.addAll(
+        generator.feed(2),
+      );
 
-    bytes.addAll(
-      generator.cut(),
-    );
+      bytes.addAll(const [0x1D, 0x56, 0x42, 0x00]);
+    } else {
+      bytes.addAll(
+        generator.feed(1),
+      );
+
+      bytes.addAll(
+        generator.cut(),
+      );
+    }
 
     return bytes;
   }
