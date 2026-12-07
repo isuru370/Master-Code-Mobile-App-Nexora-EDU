@@ -14,7 +14,12 @@ class ReceiptSettings {
   final Map<String, bool> _fields;
   final String footer;
 
-  const ReceiptSettings._(this._fields, this.footer);
+  /// Heading under the institute name, e.g. PAYMENT SLIP.
+  final String title;
+
+  const ReceiptSettings._(this._fields, this.footer, [this.title = defaultTitle]);
+
+  static const String defaultTitle = 'PAYMENT RECEIPT';
 
   static const ReceiptSettings allOn = ReceiptSettings._({}, '');
 
@@ -37,6 +42,10 @@ class ReceiptSettings {
   bool get fees => shows('fees');
   bool get classesCount => shows('classes_count');
   bool get keepNote => shows('keep_note');
+  bool get instituteName => shows('institute_name');
+
+  /// No blank paper after the slip (off unless the institute turned it on).
+  bool get noMargin => _fields['no_margin'] ?? false;
 
   static Future<ReceiptSettings> load() async {
     final token = await SessionStorage.getToken();
@@ -67,7 +76,13 @@ class ReceiptSettings {
           if (value is bool) fields[key] = value;
         });
 
-        _cached = ReceiptSettings._(fields, (data['footer'] ?? '').toString().trim());
+        final title = (data['title'] ?? '').toString().trim();
+
+        _cached = ReceiptSettings._(
+          fields,
+          (data['footer'] ?? '').toString().trim(),
+          title.isEmpty ? defaultTitle : title.toUpperCase(),
+        );
         _loadedAt = DateTime.now();
         _loadedFor = token;
         return _cached!;
