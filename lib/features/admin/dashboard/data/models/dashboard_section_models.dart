@@ -128,6 +128,9 @@ class TodayClassModel {
   final int id;
   final int studentClassId;
   final String className;
+
+  /// "10", "2028 A/L"... (classes with the same name are told apart by it)
+  final String? gradeName;
   final String? teacherName;
   final String? hallName;
   final String? branchName;
@@ -144,6 +147,7 @@ class TodayClassModel {
     required this.id,
     required this.studentClassId,
     required this.className,
+    this.gradeName,
     this.teacherName,
     this.hallName,
     this.branchName,
@@ -154,6 +158,13 @@ class TodayClassModel {
     required this.attendedCount,
     this.cancelReason,
   });
+
+  /// "Grade 10" for a number, else the grade as it is ("2028 A/L")
+  String? get gradeLabel {
+    final grade = gradeName?.trim();
+    if (grade == null || grade.isEmpty) return null;
+    return RegExp(r'^\d+$').hasMatch(grade) ? 'Grade $grade' : grade;
+  }
 
   bool get isCancelled => status == 'cancelled';
   bool get isOngoing => status == 'ongoing';
@@ -176,6 +187,7 @@ class TodayClassModel {
       id: JsonRead.toInt(json['id']),
       studentClassId: JsonRead.toInt(json['student_class_id']),
       className: JsonRead.toStr(json['class_name']) ?? 'Class',
+      gradeName: JsonRead.toStr(json['grade_name']),
       teacherName: JsonRead.toStr(json['teacher_name']),
       hallName: JsonRead.toStr(json['hall_name']),
       branchName: JsonRead.toStr(json['branch_name']),

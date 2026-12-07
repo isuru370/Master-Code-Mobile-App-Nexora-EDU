@@ -475,6 +475,7 @@ class _TodayClassTile extends StatelessWidget {
     };
 
     final subtitle = [
+      if (item.gradeLabel != null) item.gradeLabel!,
       if (item.teacherName != null) item.teacherName!,
       if (item.hallName != null) item.hallName!,
       if (showBranch && item.branchName != null) item.branchName!,
