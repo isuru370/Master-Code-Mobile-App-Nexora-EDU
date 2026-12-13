@@ -98,4 +98,33 @@ class ScanPaymentRemoteDatasource {
       message ?? 'Failed to scan payment.',
     );
   }
+
+  /// Skip the months still to pay in an old (promoted) class place.
+  /// The new class shows from the next scan. Returns the server message.
+  Future<String> skipPreviousClass(int enrollmentId) async {
+    final token = await SessionStorage.getToken();
+
+    final response = await http
+        .post(
+          Uri.parse(
+            '${ApiConstants.apiUrl}/new-payment/previous-class/$enrollmentId/skip',
+          ),
+          headers: ApiConstants.headers(token: token),
+        )
+        .timeout(OfflineEngine.timeout);
+
+    Map<String, dynamic> body = {};
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) body = decoded;
+    } catch (_) {}
+
+    final message = body['message']?.toString();
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      return message ?? 'Previous class skipped.';
+    }
+
+    throw Exception(message ?? 'Could not skip the previous class.');
+  }
 }

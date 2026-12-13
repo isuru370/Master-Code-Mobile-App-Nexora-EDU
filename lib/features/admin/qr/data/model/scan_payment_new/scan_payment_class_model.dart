@@ -28,6 +28,12 @@ class ScanPaymentClassModel {
 
   final ScanPaymentLastPaymentModel? lastPayment;
 
+  /// Old class place kept after a Promote Class, with months still to pay.
+  final bool isPreviousClass;
+
+  /// Month names still to pay in the old class, e.g. "Oct 2026".
+  final List<String> previousDueMonths;
+
   const ScanPaymentClassModel({
     this.enrollmentId,
     this.isFreeCard = false,
@@ -47,6 +53,8 @@ class ScanPaymentClassModel {
     this.paymentStatus,
     this.attendance,
     this.lastPayment,
+    this.isPreviousClass = false,
+    this.previousDueMonths = const [],
   });
 
   factory ScanPaymentClassModel.fromJson(
@@ -122,6 +130,18 @@ class ScanPaymentClassModel {
               ),
             )
           : null,
+
+      isPreviousClass: json['previous_class'] == true ||
+          json['previous_class'] == 1,
+
+      previousDueMonths: json['previous_due_months'] is List
+          ? (json['previous_due_months'] as List)
+              .map((m) => m is Map
+                  ? (m['name'] ?? m['month'] ?? '').toString()
+                  : m.toString())
+              .where((m) => m.isNotEmpty)
+              .toList()
+          : const [],
     );
   }
 

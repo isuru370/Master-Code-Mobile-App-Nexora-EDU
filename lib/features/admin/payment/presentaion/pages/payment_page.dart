@@ -7,6 +7,8 @@ import '../../../../../core/institute/institute_info.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/utils/app_datetime.dart';
 import '../../../../../core/utils/printer_service.dart';
+import '../../../qr/data/datasources/scan_payment_remote_datasource.dart';
+import '../../../qr/data/model/scan_payment_new/scan_payment_class_model.dart';
 import '../../../qr/data/model/scan_payment_new/scan_payment_response_model.dart';
 import '../../data/models/mark_payment_item_model.dart';
 import '../../data/models/mark_payment_request_model.dart';
@@ -37,6 +39,124 @@ class _PaymentPageState extends State<PaymentPage> {
   DateTime _selectedPaymentDate = DateTime.now();
 
   bool _isSubmitting = false;
+
+  bool _skipping = false;
+
+  /// Old class after a Promote Class: months still to pay, and a button to
+  /// skip them so the new class shows instead.
+  Widget _previousClassBox(ScanPaymentClassModel payment) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xfffffbeb),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xfffcd34d)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.history_rounded, size: 18, color: Color(0xffb45309)),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Previous class (promoted)',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: Color(0xff92400e),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'To pay: ${payment.previousDueMonths.join(', ')}',
+            style: const TextStyle(fontSize: 13, color: Color(0xff92400e)),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'The new class shows after these are paid or skipped.',
+            style: TextStyle(fontSize: 12, color: Color(0xffa16207)),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _skipping || payment.enrollmentId == null
+                  ? null
+                  : () => _skipPreviousClass(payment),
+              icon: const Icon(Icons.skip_next_rounded, size: 18),
+              label: Text(_skipping ? 'Skipping...' : 'Skip previous class'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xffb45309),
+                side: const BorderSide(color: Color(0xfff59e0b)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _skipPreviousClass(ScanPaymentClassModel payment) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Skip previous class?'),
+        content: Text(
+          '${payment.className}: ${payment.previousDueMonths.join(', ')} '
+          'will not be asked again and the new class will show. '
+          'An admin can undo this from the website.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Skip'),
+          ),
+        ],
+      ),
+    );
+
+    if (ok != true || !mounted) return;
+
+    setState(() => _skipping = true);
+
+    try {
+      final message = await ScanPaymentRemoteDatasource()
+          .skipPreviousClass(payment.enrollmentId!);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$message Scan the student again.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+
+      Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() => _skipping = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -388,6 +508,10 @@ class _PaymentPageState extends State<PaymentPage> {
                                     ),
 
                                     const SizedBox(height: 12),
+
+                                    if (payment.isPreviousClass &&
+                                        payment.previousDueMonths.isNotEmpty)
+                                      _previousClassBox(payment),
 
                                     // ==================================================
                                     // PAYMENT STATUS
