@@ -36,6 +36,15 @@ class _CreateStudentClassesState extends State<CreateStudentClasses> {
 
   bool _isStudentFreeCard = false;
 
+  /// "+ New fee" in the fee option list: a half card / special fee typed
+  /// here becomes a fee option of the class on the server.
+  static const int _newFeeOptionId = -1;
+  final TextEditingController _newFeeLabel = TextEditingController();
+  final TextEditingController _newFeeAmount = TextEditingController();
+  final TextEditingController _newFeeReason = TextEditingController();
+
+  bool get _isNewFee => _selectedFeeOptionId == _newFeeOptionId;
+
   List<StudentClassDataModel> _availableClasses = [];
   List<ClassCategoryFeeDataModel> _availableCategoryFees = [];
   List<FeeOptionDataModel> _availableFeeOptions = [];
@@ -47,6 +56,14 @@ class _CreateStudentClassesState extends State<CreateStudentClasses> {
     _currentReadStudentClassesState = widget.readStudentClassesState;
 
     context.read<StudentGradeBloc>().add(GetStudentGradesEvent());
+  }
+
+  @override
+  void dispose() {
+    _newFeeLabel.dispose();
+    _newFeeAmount.dispose();
+    _newFeeReason.dispose();
+    super.dispose();
   }
 
   void _showSnack(String message) {
@@ -183,6 +200,11 @@ class _CreateStudentClassesState extends State<CreateStudentClasses> {
   }
 
   String? _getSelectedFeeOptionName() {
+    if (_isNewFee) {
+      final label = _newFeeLabel.text.trim();
+      return label.isEmpty ? 'Special ${_newFeeAmount.text.trim()}' : label;
+    }
+
     return _getSelectedFeeOption()?.label;
   }
 
@@ -624,30 +646,85 @@ class _CreateStudentClassesState extends State<CreateStudentClasses> {
                     ? 'No fee options available'
                     : 'Choose fee option',
               ),
-              items: _availableFeeOptions.map<DropdownMenuItem<int>>((option) {
-                return DropdownMenuItem<int>(
-                  value: option.id,
+              items: [
+                ..._availableFeeOptions.map<DropdownMenuItem<int>>((option) {
+                  return DropdownMenuItem<int>(
+                    value: option.id,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            option.label,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'LKR ${option.fee.toStringAsFixed(2)}',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+                const DropdownMenuItem<int>(
+                  value: _newFeeOptionId,
                   child: Row(
                     children: [
+                      Icon(
+                        Icons.add_circle_outline,
+                        size: 18,
+                        color: AppColors.primary,
+                      ),
+                      SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          option.label,
+                          'New fee (half card / special fee)',
                           overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'LKR ${option.fee.toStringAsFixed(2)}',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ],
                   ),
-                );
-              }).toList(),
-              onChanged: _availableFeeOptions.isEmpty
+                ),
+              ],
+              onChanged: _selectedCategoryFeeId == null
                   ? null
                   : _onFeeOptionChanged,
             ),
+
+            // --------------------------------------------------
+            // NEW FEE (made as a fee option of the class)
+            // --------------------------------------------------
+            if (_isNewFee) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _newFeeLabel,
+                maxLength: 100,
+                decoration: _fieldDecoration('Name (e.g. Half card)'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _newFeeAmount,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: _fieldDecoration('Monthly fee (LKR)'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _newFeeReason,
+                maxLength: 200,
+                decoration: _fieldDecoration('Reason (optional)'),
+              ),
+              const Text(
+                'This fee is added to the class fee options, so you can choose it for other students too.',
+                style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+              ),
+            ],
 
             // --------------------------------------------------
             // SELECTED FEE PREVIEW
@@ -776,7 +853,10 @@ class _CreateStudentClassesState extends State<CreateStudentClasses> {
               children: [
                 const Text(
                   'Selected Fee',
-                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -827,13 +907,29 @@ class _CreateStudentClassesState extends State<CreateStudentClasses> {
       return;
     }
 
+    double? newFee;
+    if (_isNewFee) {
+      newFee = double.tryParse(_newFeeAmount.text.trim().replaceAll(',', ''));
+      if (newFee == null || newFee < 0) {
+        _showSnack('Enter the new fee amount');
+        return;
+      }
+    }
+
     final autoNote = _generateAutoNote();
 
     final enrollmentModel = CreateStudentClassEnrollmentModel(
       studentId: studentId,
       studentClassId: _selectedClassId!,
       classCategoryFeeId: _selectedCategoryFeeId!,
-      classCategoryFeeOptionId: _selectedFeeOptionId!,
+      classCategoryFeeOptionId: _isNewFee ? 0 : _selectedFeeOptionId!,
+      newFeeOption: _isNewFee
+          ? {
+              'label': _newFeeLabel.text.trim(),
+              'fee': newFee,
+              'reason': _newFeeReason.text.trim(),
+            }
+          : null,
       isFreeCard: _isStudentFreeCard,
       note: autoNote,
     );
@@ -1139,7 +1235,10 @@ class _CreateStudentClassesState extends State<CreateStudentClasses> {
       ),
       child: Text(
         message,
-        style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600),
+        style: const TextStyle(
+          color: AppColors.danger,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
